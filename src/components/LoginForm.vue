@@ -1,19 +1,50 @@
-<script setup>
-import { cn } from "@/lib/utils";
-import { Button } from '@/components/ui/button';
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
+
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+  CardTitle
+} from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useRouter } from 'vue-router'
 
-const props = defineProps({
-  class: { type: null, required: false },
-});
+const authStore = useAuthStore()
+
+const data = ref({
+  password: '',
+  email: '',
+})
+
+const router = useRouter();
+const isLoading = ref(false)
+const errors = ref<any>(null)
+
+const login = async () => {
+  isLoading.value = true
+  errors.value = null
+
+  try {
+    await authStore.login(data.value)
+  } catch (err: any) {
+    if (err?.response?.data?.errors) {
+      errors.value = err.response.data.errors
+    } else {
+      errors.value = { general: err.message || 'An error occurred.' }
+    }
+  } finally {
+    isLoading.value = false
+  }
+
+  router.push({
+    name: 'TodoList',
+  })
+}
 </script>
 
 <template>
@@ -25,7 +56,7 @@ const props = defineProps({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form>
+        <form @submit.prevent="login">
           <div class="grid gap-6">
             <div class="grid gap-6">
               <div class="grid gap-3">
@@ -33,6 +64,7 @@ const props = defineProps({
                 <Input
                   id="email"
                   type="email"
+                  v-model="data.email"
                   placeholder="m@example.com"
                   required
                 />
@@ -47,7 +79,7 @@ const props = defineProps({
                     Forgot your password?
                   </a>
                 </div>
-                <Input id="password" type="password" required />
+                <Input id="password" type="password" required v-model="data.password"/>
               </div>
               <Button type="submit" class="w-full"> Login </Button>
             </div>
