@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { echo } from '@/main'
+import { toast } from 'vue-sonner'
 
 const authStore = useAuthStore()
 const todoStore = useTodoStore()
@@ -27,6 +29,14 @@ const addTodo = async () => {
   } catch (error) {
     console.error('Failed to add todo', error)
   }
+
+  // toast('Todo Added', {
+  //   description: newTodo.value.text || 'Your task was added',
+  //   action: {
+  //     label: 'Undo',
+  //     onClick: () => console.log('Undo'),
+  //   },
+  // })
 }
 
 const updateTodo = async (todo: any) => {
@@ -47,20 +57,41 @@ const deleteTodo = async (id: number) => {
   } catch (error) {
     console.error('Failed to delete todo', error)
   }
+
+  // toast('Todo Deleted', {
+  //   description: newTodo.value.text || 'Your task was deleted',
+  //   action: {
+  //     label: 'Undo',
+  //     onClick: () => console.log('Undo'),
+  //   },
+  // })
 }
 
 const todos = computed(() => todoStore.todos)
+
+const notifications = ref<{ action: string; text: string }[]>([])
 
 onMounted(async () => {
   const token = localStorage.getItem('token')
   if (token) {
     await todoStore.fetchTodos()
   } else {
-    router.push({
-      name: 'TodoList'
-    })
     todoStore.todos = []
   }
+
+  
+  echo.channel('todos')
+  .listen('TodoEvent', (event: any) => {
+    notifications.value.unshift({
+      action: event.action,
+      text: event.todo.text ?? 'No content'
+    });
+
+    toast(`${event.action} todo`, {
+      description: event.todo.text,
+    });
+  });
+
 })
 
 </script>
@@ -73,7 +104,22 @@ onMounted(async () => {
     <div class="text-center space-y-2">
       <div v-if="authStore.isAuthenticated" class="flex gap-4 justify-center">
         <Button variant="outline" @click="authStore.logout">Logout</Button>
-        <Button variant="default">🔔 Notifications</Button>
+
+        <DropdownMenu>
+  <DropdownMenuTrigger as-child>
+    <Button variant="default">🔔 Notifications</Button>
+  </DropdownMenuTrigger>
+  <DropdownMenuContent class="w-80 max-h-60 overflow-auto">
+    <div v-if="notifications.length" class="p-2 space-y-2">
+      <div v-for="(notif, index) in notifications" :key="index" class="text-sm">
+        <strong class="capitalize">{{ notif.action }}</strong>: {{ notif.text }}
+      </div>
+    </div>
+    <div v-else class="p-2 text-muted-foreground">No notifications</div>
+  </DropdownMenuContent>
+</DropdownMenu>
+
+
       </div>
       <div v-else class="flex gap-4 justify-center">
         <Button variant="outline" @click="router.push('/login')">Login</Button>
@@ -89,7 +135,8 @@ onMounted(async () => {
       <CardContent class="space-y-4">
         <div class="flex gap-2">
           <Input v-model="newTodo.text" placeholder="Add a new task..." @keyup.enter="addTodo" />
-          <Button @click="addTodo">Add</Button>
+          <Button @click="addTodo"> Add </Button>
+
         </div>
 
         <div v-if="todos.length" class="space-y-2">
@@ -101,7 +148,7 @@ onMounted(async () => {
     <div class="flex items-center gap-2">
       <Checkbox :model-value="item.completed" @update:model-value="() => updateTodo({ ...item, completed: !item.completed })" />
       <span :class="{ 'line-through text-muted-foreground': item.completed }">
-        {{ item.text }}
+        {{ item?.text }}
       </span>
     </div>
     <Button variant="ghost" size="sm" @click="deleteTodo(item.id)">Delete</Button>
